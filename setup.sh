@@ -108,15 +108,45 @@ else
     echo "[OK] config/keys.env already exists"
 fi
 
+# --- 6. Install questionworker Codex skill globally ---
+echo "[*] Installing questionworker skill to Codex..."
+CODEX_SKILLS="$HOME/.codex/skills"
+mkdir -p "$CODEX_SKILLS"
+if [ -f "$ROOT/.codex/skills/questionworker.md" ]; then
+    cp "$ROOT/.codex/skills/questionworker.md" "$CODEX_SKILLS/questionworker.md"
+    echo "[OK] Skill installed to $CODEX_SKILLS/questionworker.md"
+fi
+echo ""
+
+# --- 7. Run Danus bootstrap ---
+echo "[*] Running Danus bootstrap..."
+if [ -f "$ROOT/repos/Danus/scripts/bootstrap.sh" ]; then
+    cd "$ROOT/repos/Danus"
+    bash scripts/bootstrap.sh 2>&1 | tail -5
+    cd "$ROOT"
+    echo "[OK] Danus bootstrapped"
+fi
+echo ""
+
+# --- 8. Fix QED conda env reference ---
+if [ -f "$ROOT/repos/QED/run.sh" ]; then
+    sed -i "s/conda run -n agent/conda run -n $CONDA_ENV/" "$ROOT/repos/QED/run.sh"
+    echo "[OK] QED run.sh patched to use conda env '$CONDA_ENV'"
+fi
+
 echo ""
 echo "============================================"
 echo "  Setup complete!"
 echo "============================================"
 echo ""
 echo "Next steps:"
-echo "  1. Edit config/keys.env with your API keys"
-echo "  2. Run: conda activate $CONDA_ENV"
-echo "  3. Login CLIs: codex auth login && claude login"
-echo "  4. Start services: ./services.sh start"
-echo "  5. Solve problems: ./solve.sh problems/your_problem.tex"
+echo "  1. cp config/keys.env.example config/keys.env && vim config/keys.env"
+echo "  2. Configure Codex endpoint: vim ~/.codex/config.toml"
+echo "  3. conda activate $CONDA_ENV"
+echo "  4. ./services.sh start"
+echo "  5. ./solve.sh problems/your_problem/ --dry-run"
+echo ""
+echo "For Codex VSCode plugin usage:"
+echo "  Open this directory in VSCode, then type in Codex panel:"
+echo "  '使用questionworker处理 problems/your_problem/'"
 echo ""

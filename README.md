@@ -1,4 +1,4 @@
-# Math Agents — 多智能体并行数学推理系统
+# QuestionWorker — 多智能体并行数学推理系统
 
 一键启动 5 个数学推理 Agent 并行解题。给定问题清单 → 全部 Agent 同时开工 → 自动汇总结果。
 
@@ -17,19 +17,19 @@
 ## 目录结构
 
 ```
-math-agents/
+questionworker/
 ├── solve.sh              ← 核心：并行调度脚本
 ├── questionworker        ← 全自动管线（dispatch → monitor → judge）
 ├── services.sh           ← 后台验证服务管理
 ├── status.sh             ← 运行状态查看
-├── setup.sh              ← 一键环境安装
+├── setup.sh              ← 一键环境安装（含 Codex/Claude CLI）
 ├── config/
 │   ├── keys.env.example  ← API 密钥模板
 │   └── agents.yaml       ← Agent 参数配置
 ├── .codex/
 │   ├── skills/questionworker.md  ← Codex skill（一句话触发）
 │   └── agents/orchestrator.md    ← Codex agent 定义
-├── problems/             ← 问题输入（每题一个目录）
+├── problems/             ← 问题输入（每题一个目录，需自备）
 └── results/              ← 运行结果输出
 ```
 
@@ -39,15 +39,17 @@ math-agents/
 
 - Linux 服务器（推荐 32GB+ 内存）
 - [Miniconda](https://docs.conda.io/en/latest/miniconda.html)
-- [Codex CLI](https://github.com/openai/codex) (`npm install -g @openai/codex`)
-- [Claude Code](https://docs.anthropic.com/en/docs/claude-code) (`npm install -g @anthropic-ai/claude-code`)
-- tmux, git, ripgrep, Node.js 20+
+- tmux, git, ripgrep
+- 一个 OpenAI-compatible API endpoint（官方或代理均可）
+
+> **注意**：Codex CLI 和 Claude Code CLI 会由 `setup.sh` 自动安装到 conda 环境中，无需手动安装。  
+> 如果你想在 VSCode 中使用 questionworker skill，还需额外安装 [Codex VSCode 插件](https://marketplace.visualstudio.com/items?itemName=openai.codex)。
 
 ### 1. 克隆本仓库
 
 ```bash
-git clone https://github.com/YOUR_USER/math-agents.git
-cd math-agents
+git clone https://github.com/Reinhard016/questionworker.git
+cd questionworker
 ```
 
 ### 2. 运行安装脚本
@@ -57,19 +59,21 @@ bash setup.sh
 ```
 
 该脚本会：
-- 创建 `math-agents` conda 环境（Python 3.11）
+- 创建 `math-agents` conda 环境（Python 3.12 + Node.js 20）
+- 安装 Codex CLI (`@openai/codex`) 和 Claude Code CLI (`@anthropic-ai/claude-code`)
 - 克隆 5 个 Agent 仓库到 `repos/`
 - 安装各 Agent 的 Python 依赖
 - 运行 Danus 的 bootstrap
+- 将 questionworker skill 安装到 Codex 全局 skills 目录
 
 ### 3. 配置 API 密钥
 
 ```bash
 cp config/keys.env.example config/keys.env
-# 编辑 keys.env，填入你的 API Key 和 Base URL
+vim config/keys.env   # 填入你的 API Key 和 Base URL
 ```
 
-如果使用 OpenAI-compatible 代理（如自建中转），同时配置 Codex CLI：
+同时配置 Codex CLI 的 endpoint：
 
 ```bash
 # ~/.codex/config.toml
@@ -77,12 +81,19 @@ model = "gpt-5.4"
 openai_base_url = "https://your-proxy.example.com/v1"
 ```
 
-### 4. 验证安装
+### 4. 登录 CLI
 
 ```bash
 conda activate math-agents
-bash services.sh start        # 启动验证服务
-bash solve.sh problems/L1_distributed_opt/q001_minibatch_unbiasedness --timeout 300 --dry-run
+codex auth login      # 或者配置 ~/.codex/auth.json
+claude login          # 如果使用 Claude Code
+```
+
+### 5. 验证安装
+
+```bash
+./services.sh start   # 启动验证服务
+./solve.sh problems/your_problem/ --timeout 300 --dry-run
 ```
 
 ## 使用
@@ -90,7 +101,8 @@ bash solve.sh problems/L1_distributed_opt/q001_minibatch_unbiasedness --timeout 
 ### 方式一：命令行一键启动
 
 ```bash
-cd ~/math-agents
+cd ~/questionworker
+conda activate math-agents
 ./services.sh start
 
 # 全部问题 × 全部 Agent
@@ -108,7 +120,7 @@ cd ~/math-agents
 
 ### 方式二：Codex 插件一句话触发
 
-在 VSCode 的 Codex 面板中输入：
+在 VSCode Codex 面板中（工作目录需在本仓库内），输入：
 
 ```
 使用questionworker处理 problems/L1_distributed_opt
@@ -166,6 +178,35 @@ results/
 └── L1_distributed_opt_0730b/     ← 同天第二次
 ```
 
+## 错误反馈机制
+
+当某个 Agent 运行出问题时，系统会通过以下方式反馈：
+
+| 层级 | 机制 | 说明 |
+|------|------|------|
+| **实时** | `status.sh` 显示 `✗(exit_code)` | 非零退出码立即标记为失败 |
+| **日志** | `<agent>/stdout.log` | 完整的 stdout/stderr，可定位具体报错 |
+| **questionworker 模式** | 监控循环打印进度 | 每 60s 输出 `done/running` 计数 |
+| **questionworker 评审** | `verdict.md` 标记缺失 | Judge 阶段会在 verdict 中标注哪些 agent 失败/无输出 |
+| **Codex 插件内** | skill 返回最终状态 | 完成后告知用户哪些成功哪些失败 |
+
+### 常见错误及表现
+
+```bash
+# 看所有失败的 agent
+grep -r "." results/latest/*/.exitcode | grep -v ":0$"
+
+# 看某个失败 agent 的报错
+tail -50 results/latest/q001.../danus/stdout.log
+```
+
+| 退出码 | 含义 | 常见原因 |
+|--------|------|----------|
+| 0 | 成功 | — |
+| 1 | Agent 内部错误 | 依赖缺失、配置错误 |
+| 124 | 超时 | `--timeout` 太短，增大即可 |
+| 137 | OOM killed | 内存不足，降低 `--max-concurrent` |
+
 ## 问题格式
 
 每道题是一个目录，必须包含 `profile.md`：
@@ -194,7 +235,7 @@ problems/L1_distributed_opt/q001_minibatch_unbiasedness/
 |------|------|--------|
 | `--timeout` | 每个 Agent 最大运行时间 | 7200s (2h) |
 | `--max-concurrent` | 最大并行会话数 | 不限 |
-| `--agents` | 指定 Agent | `all` |
+| `--agents` | 指定 Agent 列表 | `all` |
 
 ## 资源估算
 
@@ -209,12 +250,12 @@ problems/L1_distributed_opt/q001_minibatch_unbiasedness/
 ## 日常工作流
 
 ```bash
-# 早上：挑题目
-cp -r problems/L2_distributed_opt/q00{1,2,3}* today/
+# 早上：准备题目
+mkdir -p problems/today && cp -r /path/to/new_problems/* problems/today/
 
 # 一键启动
 ./services.sh start
-./solve.sh today/ --timeout 3600
+./solve.sh problems/today/ --timeout 3600
 
 # 白天偶尔看一眼
 ./status.sh
@@ -232,20 +273,7 @@ cat results/latest/summary.md
 | API 限速 | 降低 `--max-concurrent` |
 | rethlas 卡住 | 确认 `./services.sh status` 显示 verify 在跑 |
 | iteris 报 "not a terminal" | 已用 `script` 模拟 tty |
-
-## 实测
-
-在 `q001_minibatch_unbiasedness`（简单题）上的表现：
-
-| Agent | 耗时 | 结果 |
-|-------|------|------|
-| QED | ~77s | 识别为 EASY，直接出证明 |
-| Reasflow | ~15s | codex exec 一次出证明 |
-| Danus | ~20s | 4 workers 启动并行证明 |
-| Iteris | ~3min | Codex 内部迭代 |
-| Rethlas | ~10min | 多轮 gen-verify |
-
-生产建议：`--timeout 7200`（默认）对所有 Agent 和难度足够。
+| codex 命令找不到 | 确认已 `conda activate math-agents` |
 
 ## License
 
