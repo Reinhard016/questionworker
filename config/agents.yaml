@@ -1,0 +1,37 @@
+# Math Agents — Agent Configuration
+# Control which agents are available and their parameters
+
+agents:
+  qed:
+    enabled: true
+    description: "Multi-agent proof pipeline (Codex + Claude + Gemini)"
+    # Override QED's config.yaml prover mode
+    prover_mode: "decomposition"
+    # Max attempts per decomposition
+    max_proof_attempts: 8
+    max_revisions: 4
+
+  iteris:
+    enabled: true
+    description: "Goal-driven research agent workspace (Codex/Claude Code)"
+    # Run mode: foreground or tmux-detached
+    mode: "foreground"
+
+  rethlas:
+    enabled: true
+    description: "Generation + Verification dual-agent system (Codex)"
+    max_iterations: 20
+
+  danus:
+    enabled: true
+    description: "Fact-graph orchestration with worker swarm (Claude Code + Codex)"
+    # Worker roster: high:N, xhigh:M
+    workers: "high:3,xhigh:4"
+    # Consult transport: gpt_pro | claude_api | claude_code | off
+    consult_transport: "claude_api"
+
+  reasflow:
+    enabled: true
+    description: "Academic paper-writing pipeline (Codex agents)"
+    # Which agent to use for proof tasks
+    agent: "prover"

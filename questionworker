@@ -1,0 +1,94 @@
+#!/bin/bash
+set -euo pipefail
+
+# =============================================================================
+# questionworker — One-command math proof pipeline
+#
+# Usage:
+#   ./questionworker /path/to/problems
+#   ./questionworker /path/to/problem.md
+#   ./questionworker /path/to/problems --timeout 7200
+#
+# Or inside a Codex session at ~/math-agents/:
+#   "使用questionworker处理 /path/to/problems"
+#
+# Pipeline: dispatch 5 agents → monitor → judge → summarize
+# =============================================================================
+
+ROOT="$(cd "$(dirname "$0")" && pwd)"
+cd "$ROOT"
+
+eval "$(conda shell.bash hook)"
+conda activate math-agents 2>/dev/null || true
+source "$ROOT/config/keys.env" 2>/dev/null || true
+
+PROBLEM_PATH="${1:?Usage: ./questionworker <problem_path> [--timeout N] [--max-concurrent N]}"
+shift
+EXTRA_ARGS="${*:---timeout 3600}"
+
+# --- Ensure services ---
+bash services.sh start 2>/dev/null || true
+
+echo "╔══════════════════════════════════════════════╗"
+echo "║  QuestionWorker — Math Proof Pipeline        ║"
+echo "╠══════════════════════════════════════════════╣"
+echo "║  Input:  $PROBLEM_PATH"
+echo "║  Mode:   dispatch → monitor → judge → summary"
+echo "╚══════════════════════════════════════════════╝"
+echo ""
+
+# --- Dispatch ---
+echo "[Phase 1] Dispatching agents..."
+bash solve.sh "$PROBLEM_PATH" $EXTRA_ARGS
+RESULT_DIR="$(readlink -f results/latest)"
+echo ""
+
+# --- Monitor ---
+echo "[Phase 2] Monitoring progress..."
+while true; do
+    sleep 60
+    STATUS="$(bash status.sh 2>&1)"
+    RUNNING="$(echo "$STATUS" | grep -o '[0-9]* running' | grep -o '[0-9]*' || echo 0)"
+    DONE="$(echo "$STATUS" | grep -o '[0-9]* done' | grep -o '[0-9]*' || echo 0)"
+    echo "  $(date +%H:%M) — $DONE done, $RUNNING running"
+
+    if [ "$RUNNING" = "0" ] || [ -z "$RUNNING" ]; then
+        echo ""
+        echo "[Phase 2] All agents finished."
+        break
+    fi
+done
+
+# --- Judge ---
+echo ""
+echo "[Phase 3] Judging results..."
+codex exec \
+    --full-auto \
+    --skip-git-repo-check \
+    -m gpt-5.4 \
+    "You are a math proof reviewer. For each problem directory in '$RESULT_DIR/', do:
+
+1. Read all proof_*.md files in that directory.
+2. Also check <agent>/stdout.log tail (last 30 lines) for agents without proof_*.md.
+3. Write a file called 'verdict.md' in each problem directory with:
+   - A summary table: which agents succeeded, quality rating (rigorous/partial/failed)
+   - Which agent produced the best result and why
+   - Where agents agree or disagree
+   - What an expert should focus on reviewing
+
+Then write '$RESULT_DIR/summary.md' with:
+   - A table: Problem | Best Agent | Status | Notes
+   - Overall stats: how many solved, partial, failed
+   - Recommendations for re-runs
+
+Be concise. If math is too specialized to assess rigorously, say 'requires expert review'.
+Read the actual file contents — do not guess."
+
+echo ""
+echo "══════════════════════════════════════════════"
+echo "  QuestionWorker complete."
+echo ""
+echo "  Summary:    $RESULT_DIR/summary.md"
+echo "  Verdicts:   $RESULT_DIR/*/verdict.md"
+echo "  All proofs: $RESULT_DIR/*/proof_*.md"
+echo "══════════════════════════════════════════════"

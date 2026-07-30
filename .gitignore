@@ -1,0 +1,31 @@
+# Agent repos (cloned by setup.sh)
+repos/
+
+# Results (generated at runtime)
+results/
+
+# Logs
+logs/
+
+# API keys (use keys.env.example as template)
+config/keys.env
+
+# Problems (prepared separately per deployment)
+problems/
+
+# Conda env
+__pycache__/
+*.pyc
+
+# OS
+.DS_Store
+__MACOSX/
+
+# Temp/archive files
+*.zip
+
+# Codex runtime
+.codex/.tmp/
+
+# CAM-Bench (downloaded separately)
+CAM-Bench-*/
