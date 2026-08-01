@@ -1,0 +1,38 @@
+{
+  "schema_version": "iteris.verification_result.v0",
+  "request_id": "verify-20260801T093138628313Z-fact-mini-batch-conditional-expectation-",
+  "backend": "agent",
+  "mode": "fact",
+  "claim": "Mini-batch conditional expectation equals the true gradient",
+  "verdict": "accepted",
+  "passed": true,
+  "strict_verdict": "correct",
+  "summary": "The fact exactly matches the source problem's mini-batch unbiasedness claim. Under the stated assumptions E[g_i | x] = ∇f(x) for i=1,...,M, linearity of conditional expectation gives E[(1/M)∑_i g_i | x] = (1/M)∑_i E[g_i | x] = ∇f(x). The existence of the conditional expectations in the assumptions supplies the needed integrability; no independence assumption or external theorem is required beyond standard linearity.",
+  "critical_errors": [],
+  "gaps": [],
+  "repair_hints": "None.",
+  "checked_artifacts": [
+    "memory/facts/fact-workspace-mini-batch-conditional-expectation-equals-the-tr-20260801T093059686957Z.md",
+    "sources/profile.md",
+    "memory/facts/fact-workspace-run-20260801T092856994089Z-source-problem.md",
+    "verification/results/verify-20260801T092856996408Z-source-the-bootstrap-run-correctly-extra.json"
+  ],
+  "checked_fact_ids": [
+    "fact:workspace:mini-batch-conditional-expectation-equals-the-tr:20260801T093059686957Z",
+    "fact:workspace:run-20260801T092856994089Z:source-problem"
+  ],
+  "primary_fact_ids": [
+    "fact:workspace:mini-batch-conditional-expectation-equals-the-tr:20260801T093059686957Z"
+  ],
+  "target_artifact": null,
+  "executor": "codex",
+  "verification_scope": "codex_agent",
+  "claim_ceiling_after_verification": "verified",
+  "agent_run_dir": "verification/agent_runs/verify-20260801T093138628313Z-fact-mini-batch-conditional-expectation-",
+  "agent_log": "verification/agent_runs/verify-20260801T093138628313Z-fact-mini-batch-conditional-expectation-/codex.log",
+  "agent_events_log": "verification/agent_runs/verify-20260801T093138628313Z-fact-mini-batch-conditional-expectation-/codex.events.jsonl",
+  "agent_stderr_log": "verification/agent_runs/verify-20260801T093138628313Z-fact-mini-batch-conditional-expectation-/codex.stderr.log",
+  "agent_log_manifest": "verification/agent_runs/verify-20260801T093138628313Z-fact-mini-batch-conditional-expectation-/log_manifest.json",
+  "created_at": "2026-08-01T09:33:55.659555Z",
+  "verifier": "iteris.codex_verification_agent"
+}

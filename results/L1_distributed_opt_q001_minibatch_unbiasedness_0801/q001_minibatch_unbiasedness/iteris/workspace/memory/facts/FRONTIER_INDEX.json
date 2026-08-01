@@ -1,0 +1,92 @@
+{
+  "schema_version": "iteris.frontier_index.v0",
+  "project_id": "workspace",
+  "updated_at": "2026-08-01T09:34:47.238817Z",
+  "active_frontiers": [
+    {
+      "schema_version": "iteris.frontier_entry.v0",
+      "frontier_id": "auto-initial-exploration-run",
+      "title": "Initial Exploration Run",
+      "hypothesis": "Route inferred from facts, tasks, and artifacts matching `initial-exploration-run`.",
+      "summary": "2 fact(s), 0 blocker fact(s), 0 active task(s), 0 artifact(s).",
+      "status": "promising",
+      "fact_ids": [
+        "fact:workspace:mini-batch-conditional-expectation-equals-the-tr:20260801T093059686957Z",
+        "fact:workspace:run-20260801T092856994089Z:source-problem"
+      ],
+      "blocker_fact_ids": [],
+      "task_ids": [
+        "task-initial-source-exploration-run-20260801t092856994089z"
+      ],
+      "active_tasks": [],
+      "blocked_tasks": [],
+      "artifact_paths": [],
+      "verification_ids": [
+        "verify-20260801T093138628313Z-fact-mini-batch-conditional-expectation-"
+      ],
+      "agent_run_ids": [],
+      "open_questions": [
+        "Extract the source problem, create first memory records, and submit a structural verification claim."
+      ],
+      "next_actions": [],
+      "recent_fact_summaries": [
+        {
+          "fact_id": "fact:workspace:mini-batch-conditional-expectation-equals-the-tr:20260801T093059686957Z",
+          "status": "verified",
+          "claim_summary": "Mini-batch conditional expectation equals the true gradient"
+        },
+        {
+          "fact_id": "fact:workspace:run-20260801T092856994089Z:source-problem",
+          "status": "submitted",
+          "claim_summary": "The source problem has been recorded for Iteris project work."
+        }
+      ],
+      "task_status_counts": {
+        "done": 1
+      },
+      "evidence_terms": [
+        "batch",
+        "been",
+        "conditional",
+        "equals",
+        "expectation",
+        "gradient",
+        "has",
+        "iteris",
+        "mini",
+        "problem",
+        "project",
+        "recorded",
+        "true",
+        "work"
+      ],
+      "explore_run_count": 0,
+      "last_explore_at": null,
+      "generated_by": "frontier_refresh",
+      "updated_at": "2026-08-01T09:34:47.238735Z",
+      "health": {
+        "frontier_id": "auto-initial-exploration-run",
+        "title": "Initial Exploration Run",
+        "status": "promising",
+        "fact_count": 2,
+        "blocker_count": 0,
+        "verified_count": 1,
+        "active_task_count": 0,
+        "ready_task_count": 0,
+        "artifact_count": 0,
+        "explore_run_count": 0,
+        "last_explore_at": null,
+        "cooldown_ok": true,
+        "explore_recommended": false,
+        "reason": "",
+        "recommended_focus": ""
+      }
+    }
+  ],
+  "reviewed_positive_routes": [],
+  "closed_lanes": [],
+  "submitted_gates": [],
+  "completion_gaps": [],
+  "do_not_schedule_patterns": [],
+  "unassigned_route_evidence": []
+}
