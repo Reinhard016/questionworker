@@ -89,12 +89,15 @@ if [ "${1:-}" = "__internal_launch" ]; then
                 cp "$PROBLEM_DIR" "$ROOT/repos/QED/problem/problem.tex"
             fi
             cd "$ROOT/repos/QED"
+            set +e
             timeout "$TIMEOUT_INT" bash run.sh \
                 "$ROOT/repos/QED/problem/problem.tex" \
                 "$OUTDIR/qed" \
                 "$ROOT/repos/QED/config.yaml" \
-                > "$OUTDIR/qed/stdout.log" 2>&1 || true
-            echo $? > "$OUTDIR/qed/.exitcode"
+                > "$OUTDIR/qed/stdout.log" 2>&1
+            code=$?
+            set -e
+            echo "$code" > "$OUTDIR/qed/.exitcode"
             ;;
         iteris)
             mkdir -p "$OUTDIR/iteris"
@@ -108,8 +111,11 @@ if [ "${1:-}" = "__internal_launch" ]; then
             fi
             cd "$WORK"
             iteris new --source "$PROB_FILE" --allow-non-empty . > "$OUTDIR/iteris/stdout.log" 2>&1 || true
-            script -qfc "timeout $TIMEOUT_INT iteris run --foreground ." "$OUTDIR/iteris/stdout.log" || true
-            echo $? > "$OUTDIR/iteris/.exitcode"
+            set +e
+            script -qfc "timeout $TIMEOUT_INT iteris run --foreground ." "$OUTDIR/iteris/stdout.log"
+            code=$?
+            set -e
+            echo "$code" > "$OUTDIR/iteris/.exitcode"
             ;;
         rethlas)
             mkdir -p "$OUTDIR/rethlas"
@@ -121,10 +127,13 @@ if [ "${1:-}" = "__internal_launch" ]; then
                 cp "$PROBLEM_DIR" "$GEN/data/$PROB_NAME/$PROB_NAME.md"
             fi
             cd "$GEN"
+            set +e
             PROBLEM_FILE="data/$PROB_NAME/$PROB_NAME.md" \
                 timeout "$TIMEOUT_INT" bash tests/run_example.sh \
-                > "$OUTDIR/rethlas/stdout.log" 2>&1 || true
-            echo $? > "$OUTDIR/rethlas/.exitcode"
+                > "$OUTDIR/rethlas/stdout.log" 2>&1
+            code=$?
+            set -e
+            echo "$code" > "$OUTDIR/rethlas/.exitcode"
             cp -r "$GEN/results/$PROB_NAME" "$OUTDIR/rethlas/output" 2>/dev/null || true
             ;;
         danus)
@@ -132,6 +141,7 @@ if [ "${1:-}" = "__internal_launch" ]; then
             cd "$ROOT/repos/Danus"
             PROB_FILE="$PROBLEM_DIR/profile.md"
             [ -f "$PROB_FILE" ] || PROB_FILE="$PROBLEM_DIR"
+            set +e
             timeout "$TIMEOUT_INT" bash -c '
                 source scripts/env.sh 2>/dev/null || true
                 PROJECT="'"$PROB_NAME"'"
@@ -145,8 +155,10 @@ if [ "${1:-}" = "__internal_launch" ]; then
                     python -m danus.orchestration assign "$PROJECT/$w" --task "Prove the statement in PROBLEM.md. Write a rigorous proof." 2>&1 || true
                 done
                 python -m danus.orchestration start "$PROJECT" 2>&1
-            ' > "$OUTDIR/danus/stdout.log" 2>&1 || true
-            echo $? > "$OUTDIR/danus/.exitcode"
+            ' > "$OUTDIR/danus/stdout.log" 2>&1
+            code=$?
+            set -e
+            echo "$code" > "$OUTDIR/danus/.exitcode"
             cp -r "runtime/projects/$PROB_NAME" "$OUTDIR/danus/output" 2>/dev/null || true
             ;;
         reasflow)
@@ -158,12 +170,15 @@ if [ "${1:-}" = "__internal_launch" ]; then
                 cp "$PROBLEM_DIR" "$WORK/problem.md"
             fi
             cd "$WORK"
+            set +e
             timeout "$TIMEOUT_INT" codex exec \
                 --skip-git-repo-check \
                 --full-auto \
                 "Read the problem in problem.md and produce a rigorous mathematical proof. Write the proof to proof.md." \
-                > "$WORK/stdout.log" 2>&1 || true
-            echo $? > "$WORK/.exitcode"
+                > "$WORK/stdout.log" 2>&1
+            code=$?
+            set -e
+            echo "$code" > "$WORK/.exitcode"
             ;;
         *)
             echo "Unknown agent: $AGENT"
@@ -212,12 +227,12 @@ if proof:
                 fi
                 ;;
             rethlas)
-                local bp="$outdir/rethlas/output/blueprint_verified.md"
-                [ -f "$bp" ] && cp "$bp" "$dest"
-                # fallback: unverified blueprint
+                local bp=""
+                bp="$(find "$outdir/rethlas/output" -name "blueprint_verified.md" 2>/dev/null | head -1)"
+                [ -n "$bp" ] && cp "$bp" "$dest"
                 if [ ! -f "$dest" ]; then
-                    local bp2="$outdir/rethlas/output/blueprint.md"
-                    [ -f "$bp2" ] && cp "$bp2" "$dest"
+                    bp="$(find "$outdir/rethlas/output" -name "blueprint.md" 2>/dev/null | head -1)"
+                    [ -n "$bp" ] && cp "$bp" "$dest"
                 fi
                 ;;
             danus)
@@ -263,11 +278,11 @@ if [ -d "$PROBLEM_INPUT" ]; then
         while IFS= read -r d; do
             PROBLEMS+=("$d")
         done < <(find "$(realpath "$PROBLEM_INPUT")" -name "profile.md" -exec dirname {} \; | sort)
-        # Fallback: if no profile.md found, collect .md files directly
+        # Fallback: if no profile.md found, collect markdown/tex files recursively
         if [ ${#PROBLEMS[@]} -eq 0 ]; then
             while IFS= read -r f; do
                 PROBLEMS+=("$f")
-            done < <(find "$(realpath "$PROBLEM_INPUT")" -maxdepth 1 -name "*.md" ! -name "README.md" ! -name "index*" | sort)
+            done < <(find "$(realpath "$PROBLEM_INPUT")" -type f \( -name "*.md" -o -name "*.tex" \) ! -name "README.md" ! -name "index*" | sort)
         fi
     fi
 elif [ -f "$PROBLEM_INPUT" ]; then
