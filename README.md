@@ -118,9 +118,9 @@ conda activate math-agents
 ./solve.sh problems/ --dry-run
 ```
 
-### 方式二：Codex 插件一句话触发
+### 方式二：Claude插件一句话触发
 
-在 VSCode Codex 面板中（工作目录需在本仓库内），输入：
+在 VSCode Claude 面板中（工作目录需在本仓库内），输入：
 
 ```
 使用questionworker处理 problems/L1_distributed_opt
