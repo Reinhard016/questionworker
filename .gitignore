@@ -29,3 +29,13 @@ __MACOSX/
 
 # CAM-Bench (downloaded separately)
 CAM-Bench-*/
+
+# Runtime dispatch sessions
+runs/
+
+# Personal research files
+TR_LALM_*/
+问题算法结论.tex
+
+# Claude Code local settings
+.claude/settings.local.json

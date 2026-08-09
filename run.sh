@@ -2,65 +2,74 @@
 set -euo pipefail
 
 # =============================================================================
-# run.sh — One-command entry point for the math-agents pipeline
+# run.sh — 在 tmux 中启动 dispatch.sh，SSH 断开后继续运行
+#
+# 用户的主入口。自动评估难度、分级调度、后台运行。
 #
 # Usage:
-#   ./run.sh /path/to/problems
-#   ./run.sh /path/to/problem.md
-#   ./run.sh /path/to/problems --timeout 7200
+#   ./run.sh problems/open_problems/     # 自动评估+调度+后台运行
+#   ./run.sh problems/hard.md --level L3
+#   ./run.sh --attach                    # 重新连接到运行中的 session
+#   ./run.sh --stop                      # 停止所有调度
+#   ./run.sh --status                    # 快速查看进度
 #
-# This launches a Codex orchestrator that:
-#   1. Analyzes the problems
-#   2. Starts all agents in parallel
-#   3. Monitors until completion
-#   4. Judges results and writes verdict.md + summary.md
+# SSH 断开后重连查看：
+#   tmux attach -t dispatch-master
 # =============================================================================
 
 ROOT="$(cd "$(dirname "$0")" && pwd)"
-cd "$ROOT"
+SESSION="dispatch-master"
 
-# Activate conda env for codex
-eval "$(conda shell.bash hook)"
-conda activate math-agents 2>/dev/null || true
+case "${1:-}" in
+    --attach)
+        tmux attach -t "$SESSION" 2>/dev/null || echo "No dispatch session running."
+        exit 0
+        ;;
+    --stop)
+        tmux kill-session -t "$SESSION" 2>/dev/null && echo "Dispatch stopped." || echo "No dispatch session."
+        tmux ls 2>/dev/null | grep '^s-' | cut -d: -f1 | xargs -I{} tmux kill-session -t {} 2>/dev/null || true
+        exit 0
+        ;;
+    --status)
+        bash "$ROOT/status.sh" 2>/dev/null || true
+        echo ""
+        echo "Events (last 10):"
+        tail -10 "$ROOT/results/latest/events.jsonl" 2>/dev/null || echo "  (no events yet)"
+        exit 0
+        ;;
+    -h|--help)
+        echo "Usage: ./run.sh <problems> [dispatch options]"
+        echo ""
+        echo "  ./run.sh problems/        Start dispatching (background tmux)"
+        echo "  ./run.sh --attach         Attach to running dispatch"
+        echo "  ./run.sh --stop           Stop everything"
+        echo "  ./run.sh --status         Quick progress overview"
+        echo ""
+        echo "Dispatch options: --level auto|L1|L2|L3, --deadline <hours>, --no-escalate, --notify <cmd>"
+        exit 0
+        ;;
+esac
 
-# Load API keys
-source "$ROOT/config/keys.env" 2>/dev/null || true
+if [ -z "${1:-}" ]; then
+    echo "Error: No problem input. Usage: ./run.sh <problems_dir_or_file> [options]"
+    exit 1
+fi
 
-PROBLEM_PATH="${1:?Usage: ./run.sh <problem_path> [--timeout N]}"
-shift
-EXTRA_ARGS="$*"
+# Kill existing session if any
+tmux kill-session -t "$SESSION" 2>/dev/null || true
 
-# Ensure services are running
-bash services.sh start 2>/dev/null || true
+# Launch dispatch.sh in detached tmux
+tmux new-session -d -s "$SESSION" -c "$ROOT" \
+    "bash dispatch.sh $*; echo ''; echo 'Dispatch complete. Press enter to close.'; read"
 
 echo "╔══════════════════════════════════════════════╗"
-echo "║  Math Agents — Autonomous Pipeline           ║"
+echo "║  Dispatch launched in background             ║"
 echo "╠══════════════════════════════════════════════╣"
-echo "║  Input:  $PROBLEM_PATH"
-echo "║  Mode:   Full auto (dispatch → monitor → judge)"
+echo "║  Session:  $SESSION"
+echo "║  Monitor:  tmux attach -t $SESSION"
+echo "║  Status:   ./run.sh --status"
+echo "║  Stop:     ./run.sh --stop"
+echo "║  Results:  results/latest/"
 echo "╚══════════════════════════════════════════════╝"
 echo ""
-
-# Launch Codex as orchestrator
-exec codex exec \
-    --full-auto \
-    --skip-git-repo-check \
-    -m gpt-5.4 \
-    "You are the math-agents orchestrator. Follow the skill in .codex/skills/solve-problems.md exactly.
-
-Your task: process the problems at '$PROBLEM_PATH'.
-Extra args: $EXTRA_ARGS
-
-Steps:
-1. Check services: run 'bash services.sh status' and start if needed.
-2. Dispatch: run 'bash solve.sh \"$PROBLEM_PATH\" --timeout 3600 $EXTRA_ARGS'
-3. Monitor: loop 'bash status.sh' every 60 seconds until all agents show done (✓ or ✗). While waiting, if no progress for 10+ minutes on a specific agent, check its stdout.log tail for errors.
-4. Judge: once all done, for each problem read all proof_*.md files in results/latest/<problem>/. Write a verdict.md there comparing the proofs (which is best, quality assessment, agreements/disagreements).
-5. Summarize: write results/latest/summary.md with a table of all problems and their best results.
-6. Print the final summary to stdout.
-
-Important:
-- Work from ~/math-agents/ directory.
-- The monitor loop should 'sleep 60' between checks.
-- Read actual file contents for judging, not just filenames.
-- Be honest about proof quality — if you can't assess specialized math, say so."
+echo "SSH 断开后系统继续运行。重连后用 tmux attach -t $SESSION 查看。"
